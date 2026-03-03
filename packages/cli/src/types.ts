@@ -142,6 +142,7 @@ export type AddOptions = IDEOptions & ScopeOptions & { all?: boolean };
 export type SuggestOptions = IDEOptions & ScopeOptions;
 export type ListOptions = IDEOptions & ScopeOptions;
 export type RemoveOptions = IDEOptions & ScopeOptions;
+export type ShowOptions = IDEOptions & ScopeOptions;
 export type GenerateOptions = IDEOptions &
   ScopeOptions & {
     output?: string;
