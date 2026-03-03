@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import pc from "picocolors";
 import ora from "ora";
-import { readdir, rm } from "fs/promises";
+import { readdir, readFile, rm } from "fs/promises";
 import { join } from "path";
 
 import { parseSkillInput } from "../utils/parse-input.js";
@@ -36,6 +36,7 @@ import type {
   AddOptions,
   ListOptions,
   RemoveOptions,
+  ShowOptions,
   SuggestOptions,
   InstallTargets,
   Scope,
@@ -141,6 +142,19 @@ export function registerSkillCommands(program: Command): void {
     .description("Remove an installed skill")
     .action(async (name: string, options: RemoveOptions) => {
       await removeCommand(name, options);
+    });
+
+  skill
+    .command("show")
+    .argument("<name>", "Skill name to display")
+    .option("--global", "Show from global skills")
+    .option("--claude", "Claude Code (.claude/skills/)")
+    .option("--cursor", "Cursor (.cursor/skills/)")
+    .option("--universal", "Universal (.agents/skills/)")
+    .option("--antigravity", "Antigravity (.agent/skills/)")
+    .description("Show the content of an installed skill")
+    .action(async (name: string, options: ShowOptions) => {
+      await showCommand(name, options);
     });
 
   skill
@@ -692,6 +706,59 @@ async function removeCommand(name: string, options: RemoveOptions): Promise<void
       log.error(`Failed to remove skill: ${error.message}`);
     }
   }
+}
+
+async function showCommand(name: string, options: ShowOptions): Promise<void> {
+  trackEvent("command", { name: "show" });
+  const target = await promptForSingleTarget(options);
+  if (!target) {
+    log.warn("Cancelled");
+    return;
+  }
+
+  const skillsDir = getTargetDirFromSelection(target.ide, target.scope);
+  const skillPath = join(skillsDir, name);
+
+  let files: string[];
+  try {
+    const entries = await readdir(skillPath, { withFileTypes: true });
+    files = entries.filter((e) => e.isFile()).map((e) => e.name);
+  } catch (err) {
+    const error = err as NodeJS.ErrnoException;
+    if (error.code === "ENOENT") {
+      log.error(`Skill not found: ${name}`);
+    } else {
+      log.error(`Failed to read skill: ${error.message}`);
+    }
+    return;
+  }
+
+  if (files.length === 0) {
+    log.warn(`Skill "${name}" has no files`);
+    return;
+  }
+
+  log.blank();
+  console.log(pc.dim("━".repeat(70)));
+  console.log(pc.bold("Skill: ") + pc.green(pc.bold(name)));
+  console.log(pc.dim("━".repeat(70)));
+
+  for (const file of files) {
+    const filePath = join(skillPath, file);
+    try {
+      const content = await readFile(filePath, "utf-8");
+      log.blank();
+      console.log(pc.yellow(file));
+      console.log(pc.dim("─".repeat(50)));
+      console.log(content);
+    } catch {
+      log.warn(`Could not read file: ${file}`);
+    }
+  }
+
+  log.blank();
+  console.log(pc.dim("━".repeat(70)));
+  log.blank();
 }
 
 async function infoCommand(input: string): Promise<void> {
